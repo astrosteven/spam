@@ -1,8 +1,16 @@
 name: Deploy to GitHub Pages
 
+# 2026-12-03 (Steven): SPAM is a SPAM-mode build of astrosteven/unicorn, not its own code.
+# This workflow checks out the unicorn repo (main) and runs its scripts/build_spam.sh, which
+# keeps only Home / Catalogs / Explore / Search, CEERS data, the v0.99/v1.0 release menu and
+# R2 serving, and drops login, login-only tools, NIRSpec/JWST footprints and click-photometry.
+# The app code in this repo is no longer built. Runs daily (picks up UNICORN fixes and the
+# daily CEERS spec-z refresh), on push here, and on demand.
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "30 12 * * *"    # daily, 06:30 CT
   workflow_dispatch:
 
 permissions:
@@ -18,24 +26,32 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the UNICORN site code
+        uses: actions/checkout@v4
+        with:
+          repository: astrosteven/unicorn
+          ref: main
+          path: unicorn
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
+          cache-dependency-path: unicorn/package-lock.json
 
       - name: Install dependencies
+        working-directory: unicorn
         run: npm ci
 
-      - name: Build
-        run: npm run build
+      - name: Build SPAM (SPAM-mode build of the unicorn repo)
+        working-directory: unicorn
+        run: bash scripts/build_spam.sh --in-place
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./out
+          path: ./unicorn/out-spam
 
   deploy:
     environment:
